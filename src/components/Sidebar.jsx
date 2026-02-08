@@ -1,0 +1,90 @@
+import React from 'react';
+import { Heart, Users, Bot, MessageSquare, ShieldCheck, Settings, Moon, Sun, UserCheck } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { useTheme } from '../contexts/ThemeContext';
+
+const SidebarItem = ({ icon: Icon, label, path, active, onClick }) => (
+  <button
+    onClick={onClick}
+    className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all ${
+      active ? 'bg-emerald-600 text-white shadow-lg' : 'text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-slate-700'
+    }`}
+  >
+    <Icon size={20} />
+    <span className="font-medium text-sm">{label}</span>
+  </button>
+);
+
+const Sidebar = ({ currentView, onNavigate }) => {
+  const { user } = useAuth();
+  const { darkMode, toggleDarkMode } = useTheme();
+
+  if (!user) return null;
+
+  const navItems = [
+    { icon: Users, label: 'Peer Discovery', id: 'dashboard' },
+    { icon: Bot, label: 'AI Support', id: 'ai-buddy' },
+    { icon: UserCheck, label: 'Friends', id: 'friends' },
+    { icon: MessageSquare, label: 'Conversations', id: 'chat' },
+    { icon: ShieldCheck, label: 'Safety Center', id: 'safety' },
+    { icon: Settings, label: 'Profile & Identity', id: 'settings' },
+  ];
+
+  return (
+    <aside className="w-64 bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 p-6 hidden md:flex flex-col">
+      {/* Logo */}
+      <div 
+        className="flex items-center space-x-2 mb-10 text-emerald-600 cursor-pointer" 
+        onClick={() => onNavigate('dashboard')}
+      >
+        <Heart fill="currentColor" size={28} />
+        <h1 className="text-xl font-bold tracking-tight text-slate-800 dark:text-slate-100">SoulSync</h1>
+      </div>
+
+      {/* Navigation */}
+      <nav className="space-y-1 flex-1">
+        {navItems.map(item => (
+          <SidebarItem 
+            key={item.id}
+            icon={item.icon} 
+            label={item.label} 
+            active={currentView === item.id || (item.id === 'dashboard' && currentView === 'matches') || (item.id === 'friends' && currentView === 'friends')}
+            onClick={() => onNavigate(item.id)}
+          />
+        ))}
+      </nav>
+
+      {/* Dark Mode Toggle */}
+      <button
+        onClick={toggleDarkMode}
+        className="flex items-center space-x-3 px-4 py-3 rounded-xl mb-4 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all"
+      >
+        {darkMode ? <Sun size={20} className="text-amber-400" /> : <Moon size={20} />}
+        <span className="font-medium text-sm">{darkMode ? 'Light Mode' : 'Dark Mode'}</span>
+      </button>
+
+      {/* User Profile Card */}
+      <div 
+        onClick={() => onNavigate('settings')} 
+        className="mt-auto p-4 bg-emerald-50 dark:bg-emerald-900/30 rounded-2xl border border-emerald-100 dark:border-emerald-800 cursor-pointer hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors"
+      >
+        <div className="flex items-center space-x-3">
+          <img 
+            src={user.avatar} 
+            className="w-10 h-10 rounded-full border-2 border-white dark:border-slate-700" 
+            alt="Profile" 
+          />
+          <div className="overflow-hidden">
+            <p className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">{user.name}</p>
+            <div className="flex items-center text-[9px] text-emerald-600 dark:text-emerald-400 font-bold uppercase">
+              <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full mr-1 animate-pulse"></span>
+              {user.isGuest ? 'Guest' : 'Member'}
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+};
+
+export default Sidebar;

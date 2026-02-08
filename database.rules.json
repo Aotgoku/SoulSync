@@ -1,0 +1,77 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": true,
+        ".write": "$uid === auth.uid",
+        ".validate": "newData.hasChildren(['name', 'online'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 50"
+        },
+        "background": {
+          ".validate": "newData.isString() && newData.val().length <= 500"
+        },
+        "interests": {
+          ".validate": "newData.hasChildren() || !newData.exists()"
+        }
+      }
+    },
+    "presence": {
+      "$uid": {
+        ".read": true,
+        ".write": "$uid === auth.uid"
+      }
+    },
+    "conversations": {
+      "$chatId": {
+        ".read": "auth != null && $chatId.contains(auth.uid)",
+        ".write": "auth != null && $chatId.contains(auth.uid)",
+        "$messageId": {
+          "text": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 2000"
+          },
+          "sender": {
+            ".validate": "newData.val() === auth.uid"
+          }
+        }
+      }
+    },
+    "friendRequests": {
+      "$uid": {
+        "$fromUid": {
+          ".read": "$uid === auth.uid || $fromUid === auth.uid",
+          ".write": "auth != null && ($fromUid === auth.uid || $uid === auth.uid)"
+        }
+      }
+    },
+    "friendships": {
+      "$uid": {
+        ".read": "$uid === auth.uid",
+        "$friendId": {
+          ".write": "$uid === auth.uid"
+        }
+      }
+    },
+    "blockedUsers": {
+      "$uid": {
+        ".read": "$uid === auth.uid",
+        ".write": "$uid === auth.uid"
+      }
+    },
+    "reports": {
+      "$reportId": {
+        ".read": false,
+        ".write": "auth != null && !data.exists()",
+        "reporterId": {
+          ".validate": "newData.val() === auth.uid"
+        }
+      }
+    },
+    "calls": {
+      "$uid": {
+        ".read": "$uid === auth.uid",
+        ".write": "auth != null"
+      }
+    }
+  }
+}

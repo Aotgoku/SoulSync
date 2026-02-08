@@ -1,0 +1,235 @@
+import React, { useState, useEffect } from 'react';
+import { ref, onValue } from 'firebase/database';
+import { db } from '../firebase';
+import { useAuth } from '../contexts/AuthContext';
+import { Users, UserCheck, Circle, Clock, MessageSquare, Search } from 'lucide-react';
+
+const FriendsPage = ({ friendships, onlineUsers, onSelectPeer }) => {
+  const { user } = useAuth();
+  const [friendProfiles, setFriendProfiles] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filter, setFilter] = useState('all'); // all, online, offline
+
+  // Fetch friend profiles from Firebase
+  useEffect(() => {
+    if (!friendships || Object.keys(friendships).length === 0) {
+      setFriendProfiles([]);
+      return;
+    }
+
+    const friendIds = Object.keys(friendships);
+    const unsubscribes = [];
+
+    friendIds.forEach(friendId => {
+      const userRef = ref(db, `users/${friendId}`);
+      const unsub = onValue(userRef, (snap) => {
+        if (snap.exists()) {
+          const data = snap.val();
+          setFriendProfiles(prev => {
+            const filtered = prev.filter(f => f.id !== friendId);
+            return [...filtered, {
+              id: friendId,
+              name: data.name || 'Unknown',
+              avatar: data.avatar,
+              online: data.online || false,
+              lastActive: data.lastActive,
+              interests: data.interests || [],
+              mood: data.mood || 'Neutral'
+            }].sort((a, b) => {
+              // Online friends first, then sort by name
+              if (a.online && !b.online) return -1;
+              if (!a.online && b.online) return 1;
+              return a.name.localeCompare(b.name);
+            });
+          });
+        }
+      });
+      unsubscribes.push(unsub);
+    });
+
+    return () => unsubscribes.forEach(unsub => unsub());
+  }, [friendships]);
+
+  const getTimeAgo = (timestamp) => {
+    if (!timestamp) return 'Unknown';
+    const diff = Date.now() - timestamp;
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return 'Just now';
+    if (mins < 60) return `${mins}m ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    return `${days}d ago`;
+  };
+
+  // Filter and search
+  const filteredFriends = friendProfiles.filter(friend => {
+    const matchesSearch = friend.name.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesFilter = filter === 'all' || 
+      (filter === 'online' && friend.online) || 
+      (filter === 'offline' && !friend.online);
+    return matchesSearch && matchesFilter;
+  });
+
+  const onlineCount = friendProfiles.filter(f => f.online).length;
+  const totalCount = friendProfiles.length;
+
+  return (
+    <div className="max-w-3xl mx-auto animate-in fade-in duration-300">
+      {/* Header */}
+      <div className="mb-8">
+        <h2 className="text-3xl font-black text-slate-800 dark:text-slate-100 tracking-tight">
+          Friends
+        </h2>
+        <p className="text-slate-500 dark:text-slate-400 mt-1">
+          {onlineCount} online · {totalCount} total
+        </p>
+      </div>
+
+      {/* Search & Filter Bar */}
+      <div className="flex flex-col sm:flex-row gap-3 mb-6">
+        <div className="flex-1 relative">
+          <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search friends..."
+            className="w-full pl-11 pr-4 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all"
+          />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {['all', 'online', 'offline'].map(f => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all ${
+                filter === f
+                  ? 'bg-emerald-600 text-white shadow-lg'
+                  : 'bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:border-emerald-300'
+              }`}
+            >
+              {f === 'online' && `Online (${onlineCount})`}
+              {f === 'offline' && `Offline (${totalCount - onlineCount})`}
+              {f === 'all' && `All (${totalCount})`}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Friends List */}
+      {filteredFriends.length > 0 ? (
+        <div className="space-y-3">
+          {filteredFriends.map(friend => (
+            <div
+              key={friend.id}
+              className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 hover:border-emerald-200 dark:hover:border-emerald-700 hover:shadow-md transition-all group"
+            >
+              <div className="flex items-center space-x-4">
+                {/* Avatar with status indicator */}
+                <div className="relative">
+                  {friend.avatar ? (
+                    <img
+                      src={friend.avatar}
+                      alt={friend.name}
+                      className="w-12 h-12 rounded-full border-2 border-white dark:border-slate-700 shadow-sm"
+                    />
+                  ) : (
+                    <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-900/50 flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-bold text-lg">
+                      {friend.name[0]}
+                    </div>
+                  )}
+                  {/* Online/Offline dot */}
+                  <span className={`absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full border-2 border-white dark:border-slate-800 ${
+                    friend.online ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'
+                  }`}>
+                    {friend.online && (
+                      <span className="absolute inset-0 rounded-full bg-emerald-500 animate-ping opacity-40" />
+                    )}
+                  </span>
+                </div>
+
+                {/* Info */}
+                <div>
+                  <h3 className="font-bold text-slate-800 dark:text-slate-100 text-sm">
+                    {friend.name}
+                  </h3>
+                  <div className="flex items-center space-x-2 mt-0.5">
+                    {friend.online ? (
+                      <span className="flex items-center text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+                        <Circle size={8} className="fill-emerald-500 text-emerald-500 mr-1" />
+                        Online now
+                      </span>
+                    ) : (
+                      <span className="flex items-center text-xs text-slate-400 dark:text-slate-500">
+                        <Clock size={12} className="mr-1" />
+                        Last seen {getTimeAgo(friend.lastActive)}
+                      </span>
+                    )}
+                  </div>
+                  {/* Shared interests */}
+                  {friend.interests.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mt-1.5">
+                      {friend.interests.slice(0, 3).map(tag => (
+                        <span
+                          key={tag}
+                          className="px-2 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 rounded-full text-[10px] font-medium"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                      {friend.interests.length > 3 && (
+                        <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
+                          +{friend.interests.length - 3} more
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Actions */}
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => onSelectPeer(friend)}
+                  className="flex items-center space-x-2 px-4 py-2.5 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-xl font-bold text-xs uppercase tracking-wider hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-all"
+                >
+                  <MessageSquare size={14} />
+                  <span>Chat</span>
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="text-center py-20">
+          <div className="bg-slate-100 dark:bg-slate-800 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
+            {totalCount === 0 ? (
+              <Users size={36} className="text-slate-400" />
+            ) : (
+              <UserCheck size={36} className="text-slate-400" />
+            )}
+          </div>
+          <h3 className="text-xl font-bold text-slate-600 dark:text-slate-300 mb-2">
+            {totalCount === 0
+              ? 'No friends yet'
+              : searchQuery
+                ? 'No friends match your search'
+                : filter === 'online'
+                  ? 'No friends are online right now'
+                  : 'No offline friends'
+            }
+          </h3>
+          <p className="text-slate-400 dark:text-slate-500 text-sm max-w-sm mx-auto">
+            {totalCount === 0
+              ? 'Start chatting with peers and send friend requests to build your support network!'
+              : 'Try adjusting your search or filter.'
+            }
+          </p>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default FriendsPage;
